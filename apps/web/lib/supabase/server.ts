@@ -1,3 +1,4 @@
+import { ApiError, apiFetch } from "@/lib/api";
 import { cookies } from "next/headers";
 
 export function createServerComponentClient() {
@@ -12,20 +13,19 @@ export function createServerComponentClient() {
           return { data: { user: null }, error: { message: "No session" } };
         }
 
-        const response = await fetch(`${url}/auth/v1/user`, {
-          headers: {
-            apikey: anonKey,
-            Authorization: `Bearer ${token}`,
-          },
-          cache: "no-store",
-        });
-
-        if (!response.ok) {
-          return { data: { user: null }, error: { message: "Session invalid" } };
+        try {
+          const user = await apiFetch<{ email?: string; id?: string }>(`${url}/auth/v1/user`, {
+            headers: {
+              apikey: anonKey,
+              Authorization: `Bearer ${token}`,
+            },
+            cache: "no-store",
+          });
+          return { data: { user }, error: null };
+        } catch (error) {
+          const message = error instanceof ApiError ? error.message : "Session invalid";
+          return { data: { user: null }, error: { message } };
         }
-
-        const user = (await response.json()) as { email?: string; id?: string };
-        return { data: { user }, error: null };
       },
     },
   };

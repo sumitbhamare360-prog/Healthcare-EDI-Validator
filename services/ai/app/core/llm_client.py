@@ -5,7 +5,7 @@ from typing import Any, Dict, Optional, Literal
 
 import httpx
 
-GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent"
+GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 Provider = Literal["ollama", "gemini"]
 
 
@@ -66,7 +66,7 @@ def is_ollama_available() -> bool:
 def get_active_provider() -> Dict[str, str]:
     if is_ollama_available():
         return {"provider": "ollama", "model": os.getenv("OLLAMA_MODEL", "edi-translator")}
-    return {"provider": "gemini", "model": "gemini-1.5-flash"}
+    return {"provider": "gemini", "model": os.getenv("GEMINI_MODEL", "gemini-2.0-flash")}
 
 
 def _fallback_response(payload: Dict[str, str]) -> Dict[str, str]:
@@ -84,10 +84,11 @@ def _generate_with_gemini(prompt: str, context: Dict[str, str]) -> Dict[str, str
     if not api_key:
         return _fallback_response(context)
 
+    model = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
     body = {"contents": [{"parts": [{"text": prompt}]}]}
 
     try:
-        response = httpx.post(f"{GEMINI_ENDPOINT}?key={api_key}", json=body, timeout=20)
+        response = httpx.post(f"{GEMINI_BASE}/{model}:generateContent?key={api_key}", json=body, timeout=20)
         response.raise_for_status()
         data = response.json()
         text = data["candidates"][0]["content"]["parts"][0]["text"]
@@ -123,13 +124,14 @@ def generate_json_response(prompt: str, context: Optional[Dict[str, Any]] = None
     if not api_key:
         return _fallback_json(context)
 
+    model = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
     body: Dict[str, Any] = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {"responseMimeType": "application/json"},
     }
 
     try:
-        response = httpx.post(f"{GEMINI_ENDPOINT}?key={api_key}", json=body, timeout=30)
+        response = httpx.post(f"{GEMINI_BASE}/{model}:generateContent?key={api_key}", json=body, timeout=30)
         response.raise_for_status()
         data = response.json()
         text = data["candidates"][0]["content"]["parts"][0]["text"]

@@ -2,6 +2,7 @@
 
 import Navbar from './Navbar';
 import Sidebar from './Sidebar'; // new or existing
+import StorageModeBanner from './StorageModeBanner';
 
 interface Props {
   children: React.ReactNode;
@@ -11,6 +12,7 @@ interface Props {
 export default function RootLayout({ children, user }: Props) {
   return (
     <div className="min-h-screen bg-background text-text">
+      <StorageModeBanner />
       <Navbar user={user} />
       <div className="flex">
         <Sidebar />

@@ -1,5 +1,31 @@
 import { ParseResult, TranslationResult, ValidationResult } from "@/types/edi";
-import { API_BASE } from "./constants";
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+type ApiFetchOptions = RequestInit & { responseType?: "json" | "arrayBuffer" | "text" };
+
+export async function apiFetch<T>(path: string, options?: ApiFetchOptions): Promise<T> {
+  const base = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000";
+  const url = path.startsWith("http") ? path : `${base}${path}`;
+  const { responseType, ...fetchOptions } = options ?? {};
+  const res = await fetch(url, fetchOptions);
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, body.error ?? `HTTP ${res.status}`);
+  }
+  if (responseType === "arrayBuffer") {
+    return (await res.arrayBuffer()) as T;
+  }
+  if (responseType === "text") {
+    return (await res.text()) as T;
+  }
+  return res.json() as Promise<T>;
+}
 
 function getAuthToken(): string | null {
   if (typeof window === "undefined") return null;
@@ -14,36 +40,26 @@ function withAuth(headers: HeadersInit = {}): HeadersInit {
   return token ? { ...headers, Authorization: `Bearer ${token}` } : headers;
 }
 
-async function handleResponse<T>(response: Response, fallbackMessage: string): Promise<T> {
-  if (!response.ok) {
-    throw new Error(fallbackMessage);
-  }
-  return response.json() as Promise<T>;
-}
-
 export async function uploadFile(file: File): Promise<{ fileId: string }> {
   const form = new FormData();
   form.append("file", file);
-  const response = await fetch(`${API_BASE}/upload`, { method: "POST", body: form, headers: withAuth() });
-  return handleResponse<{ fileId: string }>(response, "Unable to upload file right now.");
+  return apiFetch<{ fileId: string }>("/upload", { method: "POST", body: form, headers: withAuth() });
 }
 
 export async function parseByFileId(fileId: string): Promise<ParseResult> {
-  const response = await fetch(`${API_BASE}/parse`, {
+  return apiFetch<ParseResult>("/parse", {
     method: "POST",
     headers: withAuth({ "Content-Type": "application/json" }),
     body: JSON.stringify({ fileId }),
   });
-  return handleResponse<ParseResult>(response, "Unable to parse this file.");
 }
 
 export async function validateEdi(transaction_type: string, segments: unknown[], fileId?: string): Promise<ValidationResult> {
-  const response = await fetch(`${API_BASE}/validate`, {
+  return apiFetch<ValidationResult>("/validate", {
     method: "POST",
     headers: withAuth({ "Content-Type": "application/json" }),
     body: JSON.stringify({ transaction_type, segments, fileId }),
   });
-  return handleResponse<ValidationResult>(response, "Validation could not be completed.");
 }
 
 export async function askAi(
@@ -54,7 +70,7 @@ export async function askAi(
   value?: string | null,
   context?: { element?: string; loop_name?: string },
 ): Promise<{ explanation: string; suggested_fix: string }> {
-  const response = await fetch(`${API_BASE}/chat`, {
+  return apiFetch<{ explanation: string; suggested_fix: string }>("/chat", {
     method: "POST",
     headers: withAuth({ "Content-Type": "application/json" }),
     body: JSON.stringify({
@@ -67,11 +83,10 @@ export async function askAi(
       value: value ?? "",
     }),
   });
-  return handleResponse<{ explanation: string; suggested_fix: string }>(response, "AI assistant is currently unavailable.");
 }
 
 export async function translateEdi(parsed: ParseResult, options?: { issues?: ValidationResult["issues"] }): Promise<TranslationResult> {
-  const response = await fetch(`${API_BASE}/translate`, {
+  return apiFetch<TranslationResult>("/translate", {
     method: "POST",
     headers: withAuth({ "Content-Type": "application/json" }),
     body: JSON.stringify({
@@ -80,21 +95,20 @@ export async function translateEdi(parsed: ParseResult, options?: { issues?: Val
       issues: options?.issues ?? undefined,
     }),
   });
-
-  return handleResponse<TranslationResult>(response, "Translation is temporarily unavailable.");
 }
 
 export async function getDashboardData(type: "837" | "835" | "834"): Promise<unknown> {
-  const response = await fetch(`${API_BASE}/dashboard/${type}`, { headers: withAuth() });
-  return handleResponse<unknown>(response, "Unable to load dashboard data.");
+  return apiFetch<unknown>(`/dashboard/${type}`, { headers: withAuth() });
 }
 
 export async function getAiProvider(): Promise<{ provider: "ollama" | "gemini"; model: string }> {
-  const response = await fetch(`${API_BASE}/ai-provider`, { headers: withAuth() });
-  return handleResponse<{ provider: "ollama" | "gemini"; model: string }>(response, "Unable to load AI provider.");
+  return apiFetch<{ provider: "ollama" | "gemini"; model: string }>("/ai-provider", { headers: withAuth() });
 }
 
 export async function getUploadMeta(fileId: string): Promise<{ fileName: string; uploadedAt: string }> {
-  const response = await fetch(`${API_BASE}/upload/${fileId}`, { headers: withAuth() });
-  return handleResponse<{ fileName: string; uploadedAt: string }>(response, "Unable to load upload details.");
+  return apiFetch<{ fileName: string; uploadedAt: string }>(`/upload/${fileId}`, { headers: withAuth() });
+}
+
+export async function getStorageMode(): Promise<{ mode: "supabase" | "memory" }> {
+  return apiFetch<{ mode: "supabase" | "memory" }>("/config/storage-mode", { headers: withAuth() });
 }

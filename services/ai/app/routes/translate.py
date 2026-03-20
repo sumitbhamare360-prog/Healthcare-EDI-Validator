@@ -5,6 +5,8 @@ import os
 from typing import Any, Dict, List
 
 from fastapi import APIRouter
+from fastapi.responses import JSONResponse
+import httpx
 
 from app.core.llm_client import generate_json_response, is_ollama_available
 from app.core.prompt_builder import build_translation_prompt
@@ -70,7 +72,13 @@ async def translate(payload: TranslateRequest) -> TranslateResponse:
     teacher_model = os.getenv("OLLAMA_TRANSLATION_TEACHER_MODEL") or os.getenv("OLLAMA_MODEL") or "llama3"
 
     if is_ollama_available():
-        result = await generate_json_response_ollama(prompt, model=str(teacher_model), context={"transaction_type": transaction_type})
+        try:
+            result = await generate_json_response_ollama(prompt, model=str(teacher_model), context={"transaction_type": transaction_type})
+        except httpx.RequestError:
+            return JSONResponse(
+                status_code=503,
+                content={"error": "Translation service unavailable. Ollama is not running.", "fallback": None},
+            )
     else:
         result = generate_json_response(prompt, context={"transaction_type": transaction_type})
 

@@ -1,9 +1,15 @@
 import { env } from "../config/env";
 
-export async function translateEdi(payload: { transaction_type?: string; parsed: unknown; issues?: unknown[] }) {
+export async function translateEdi(
+  payload: { transaction_type?: string; parsed: unknown; issues?: unknown[] },
+  requestId?: string,
+) {
   const response = await fetch(`${env.aiUrl}/translate`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(requestId ? { "x-request-id": requestId } : {}),
+    },
     body: JSON.stringify({
       transaction_type: payload.transaction_type ?? undefined,
       parsed: payload.parsed,
@@ -18,4 +24,3 @@ export async function translateEdi(payload: { transaction_type?: string; parsed:
 
   return response.json();
 }
-

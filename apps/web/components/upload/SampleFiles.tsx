@@ -3,6 +3,7 @@
 import { Download, FileText, AlertTriangle, ShieldCheck } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useAppStore } from '@/store/useAppStore';
+import { apiFetch } from '@/lib/api';
 
 const samples = [
   {
@@ -40,8 +41,10 @@ export default function SampleFiles({ onSelect }: Props) {
 
   const handleSampleClick = async (path: string, name: string) => {
     try {
-      const response = await fetch(path);
-      const file = new File([await response.arrayBuffer()], name, { type: 'text/plain' });
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      const url = path.startsWith("http") ? path : `${origin}${path}`;
+      const buffer = await apiFetch<ArrayBuffer>(url, { responseType: "arrayBuffer" });
+      const file = new File([buffer], name, { type: 'text/plain' });
       onSelect(file);
       addRecentFile({
         id: name,

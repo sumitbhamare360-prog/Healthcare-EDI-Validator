@@ -1,5 +1,7 @@
 "use client";
 
+import { ApiError, apiFetch } from "@/lib/api";
+
 type AuthResponse = {
   data: { session?: { access_token: string; user?: { email?: string | null } } | null; user?: { email?: string | null } | null };
   error: { message: string } | null;
@@ -23,22 +25,21 @@ async function authRequest(path: string, payload: Record<string, string>): Promi
     return { data: {}, error: { message: "Supabase environment is not configured." } };
   }
 
-  const response = await fetch(`${url}/auth/v1/${path}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      apikey: anonKey,
-      Authorization: `Bearer ${anonKey}`,
-    },
-    body: JSON.stringify(payload),
-  });
-
-  const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!response.ok) {
-    return { data: {}, error: { message: String(data.msg || data.error_description || data.error || "Authentication failed") } };
+  try {
+    const data = await apiFetch<AuthResponse["data"]>(`${url}/auth/v1/${path}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: anonKey,
+        Authorization: `Bearer ${anonKey}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    return { data, error: null };
+  } catch (error) {
+    const message = error instanceof ApiError ? error.message : "Authentication failed";
+    return { data: {}, error: { message } };
   }
-
-  return { data: data as AuthResponse["data"], error: null };
 }
 
 export function createClientComponentClient(): SupabaseLikeClient {

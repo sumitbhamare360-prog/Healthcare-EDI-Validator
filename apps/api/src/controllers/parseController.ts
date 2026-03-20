@@ -6,6 +6,9 @@ export async function parseController(req: Request, res: Response) {
   try {
     const rawEdi = String(req.body?.raw_edi || "").trim();
     const fileId = String(req.body?.fileId || "").trim();
+    const requestId = Array.isArray(req.headers["x-request-id"])
+      ? req.headers["x-request-id"][0]
+      : req.headers["x-request-id"];
 
     let content = rawEdi;
     if (!content && fileId) {
@@ -20,7 +23,7 @@ export async function parseController(req: Request, res: Response) {
       return res.status(400).json({ error: "raw_edi or fileId is required" });
     }
 
-    const parsed = await parseEdi(content);
+    const parsed = await parseEdi(content, typeof requestId === "string" ? requestId : undefined);
     if (fileId) {
       await saveParsedResult(fileId, parsed, req.user?.id);
     }

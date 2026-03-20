@@ -1,9 +1,12 @@
-from fastapi import FastAPI
+import logging
+
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.routes.parse import router as parse_router
 
 app = FastAPI(title="EDI Parser Service", version="0.1.0")
+logger = logging.getLogger(__name__)
 
 app.add_middleware(
     CORSMiddleware,
@@ -12,6 +15,14 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    rid = request.headers.get("x-request-id", "no-id")
+    logger.info(f"request_id={rid} path={request.url.path}")
+    response = await call_next(request)
+    response.headers["x-request-id"] = rid
+    return response
 
 app.include_router(parse_router)
 
