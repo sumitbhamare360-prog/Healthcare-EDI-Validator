@@ -16,7 +16,13 @@
   "dependencies": {
     "next": "14.2.35",
     "package.json": "^0.0.0",
-    "pkg.json": "^2.0.9"
+    "pkg.json": "^2.0.9",
+    "react": "18.3.0-canary-178c267a4e-20241218",
+    "react-dom": "18.3.0-canary-178c267a4e-20241218"
+  },
+  "overrides": {
+    "react": "18.3.0-canary-178c267a4e-20241218",
+    "react-dom": "18.3.0-canary-178c267a4e-20241218"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"

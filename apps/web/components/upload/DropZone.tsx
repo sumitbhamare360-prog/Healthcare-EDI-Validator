@@ -60,7 +60,7 @@ export default function DropZone({ className }: Props) {
   return (
     <section className="grid md:grid-cols-2 gap-8 lg:gap-12 py-20 px-6">
       {/* Main Drop Zone */}
-      <motion.div
+      <div
         {...getRootProps()}
         className={cn(
           "group relative rounded-3xl border-4 p-12 md:p-20 cursor-pointer transition-all duration-500 overflow-hidden text-center",
@@ -150,7 +150,7 @@ export default function DropZone({ className }: Props) {
             </div>
           </div>
         )}
-      </motion.div>
+      </div>
 
       {/* Recent Uploads & Samples Sidebar */}
       <div className="space-y-8">
