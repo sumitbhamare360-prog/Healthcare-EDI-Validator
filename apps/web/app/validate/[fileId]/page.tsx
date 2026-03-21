@@ -1,25 +1,57 @@
 "use client";
 
-import { useMemo, useState } from 'react';
-import { useParams } from 'next/navigation';
-import { useValidation } from '@/hooks/useValidation'; // assume hook exists or create
+import { useMemo, useState, useEffect } from 'react';
+import { useParams, useRouter } from 'next/navigation';
 import IssueTable from '@/components/validate/IssueTable';
 import SummaryRibbon from '@/components/validate/SummaryRibbon';
-import { motion } from 'framer-motion';
-import { Download, Filter, Funnel } from 'lucide-react';
+import { Download, Funnel } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
-import { Card, CardContent, CardHeader } from '@/components/ui/Card';
+import { Card, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { useAppStore } from '@/store/useAppStore';
+import { motion } from 'framer-motion';
+import { ValidationIssue } from '@/types/edi';
 
 export default function ValidationPage() {
   const params = useParams();
   const fileId = params.fileId as string;
-  const { validationResult, loading, revalidate } = useValidation(fileId);
-  const parseResult = useAppStore((state) => state.parseResult);
+  
+  const { 
+    validationResult, 
+    parseResult, 
+    isValidating,
+    setValidationResult, 
+    setParseResult, 
+    setLoading: setStoreLoading 
+  } = useAppStore();
+
+  const [loading, setLoading] = useState(!validationResult);
   const [filters, setFilters] = useState({ severity: 'all' as 'all' | 'error' | 'warning', segment: '' });
-  const [view, setView] = useState<'table' | 'compact'>('table');
-  const [exporting, setExporting] = useState(false);
+
+  useEffect(() => {
+    async function initFetch() {
+      if (validationResult) {
+        setLoading(false);
+        return;
+      }
+      try {
+        if (!parseResult) return; // need parseResult to validate natively if store is entirely empty
+        setLoading(true);
+        const { validateFile } = await import('@/lib/api');
+        const res = await validateFile({
+          transaction_type: parseResult.transaction_type,
+          segments: parseResult.segments,
+          fileId: fileId
+        });
+        setValidationResult(res);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    if (fileId) initFetch();
+  }, [fileId, validationResult, parseResult, setValidationResult]);
 
   const filteredIssues = useMemo(() => {
     let issues = validationResult?.issues || [];
@@ -36,22 +68,83 @@ export default function ValidationPage() {
     total: validationResult?.issues.length || 0,
     errors: validationResult?.issues.filter(i => i.severity === 'error').length || 0,
     warnings: validationResult?.issues.filter(i => i.severity === 'warning').length || 0,
-    passed: parseResult?.segments.length - (validationResult?.issues.length || 0),
+    passed: (parseResult?.segments.length || 0) - (validationResult?.issues.length || 0),
   }), [validationResult, parseResult]);
 
-  const handleExport = async (format: 'pdf' | 'json') => {
-    setExporting(true);
-    // Implement export logic
-    setTimeout(() => setExporting(false), 2000);
+  const handleExport = (format: 'pdf' | 'json') => {
+    if (format === 'json' && validationResult) {
+      const blob = new Blob([JSON.stringify(validationResult, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `validation_${fileId}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
   };
 
-  if (loading) {
+  const handleFixIssue = async (issue: ValidationIssue, fix: string) => {
+    if (!parseResult) return;
+    
+    // Updates the segment value in the local parseResult state
+    const updatedSegments = parseResult.segments.map(s => {
+      if (s.id === issue.segment && s.loop === issue.loop) {
+        const newElements = [...s.elements];
+        if (issue.element_position !== undefined) {
+          newElements[issue.element_position - 1] = fix; 
+        } else {
+          const idx = newElements.indexOf(issue.value || '');
+          if (idx !== -1) newElements[idx] = fix;
+        }
+        return { ...s, elements: newElements };
+      }
+      return s;
+    });
+
+    const updatedParseResult = { ...parseResult, segments: updatedSegments };
+    setParseResult(updatedParseResult);
+
+    // Re-calls validateFile with the updated segments
+    try {
+      setStoreLoading('validating', true);
+      const { validateFile } = await import('@/lib/api');
+      const res = await validateFile({
+        transaction_type: updatedParseResult.transaction_type,
+        segments: updatedSegments,
+        fileId: fileId
+      });
+      setValidationResult(res);
+      alert("Fix applied — re-validating... Done");
+    } catch (e) {
+      console.error(e);
+      alert("Validation failed after apply fix.");
+    } finally {
+      setStoreLoading('validating', false);
+    }
+  };
+
+  const revalidate = async () => {
+    if (!parseResult) return;
+    try {
+      setStoreLoading('validating', true);
+      const { validateFile } = await import('@/lib/api');
+      const res = await validateFile({
+        transaction_type: parseResult.transaction_type,
+        segments: parseResult.segments,
+        fileId: fileId
+      });
+      setValidationResult(res);
+    } finally {
+      setStoreLoading('validating', false);
+    }
+  };
+
+  if (loading || isValidating) {
     return (
       <div className="container mx-auto p-12">
         <div className="max-w-md mx-auto text-center">
           <div className="animate-spin rounded-full h-16 w-16 border-b-primary border-4 mx-auto mb-6" />
           <p className="text-xl font-semibold text-text">Running validation...</p>
-          <p className="text-muted mt-2">HIPAA rules checking in progress</p>
         </div>
       </div>
     );
@@ -59,7 +152,6 @@ export default function ValidationPage() {
 
   return (
     <div className="min-h-screen pb-24">
-      {/* Summary Ribbon */}
       <SummaryRibbon summary={summary} />
 
       <div className="container mx-auto px-4 py-8 max-w-7xl">
@@ -74,23 +166,18 @@ export default function ValidationPage() {
           </div>
           
           <div className="flex items-center gap-3">
-            <Button variant="outline" onClick={() => revalidate()} className="gap-2">
+            <Button variant="outline" onClick={revalidate} className="gap-2">
               <Funnel className="h-4 w-4" />
               Re-run Validation
             </Button>
             <div className="flex gap-2">
-              <Button variant="outline" onClick={() => handleExport('pdf')} disabled={exporting} className="gap-2">
-                <Download className="h-4 w-4" />
-                {exporting ? 'Exporting...' : 'PDF Report'}
-              </Button>
-              <Button variant="outline" onClick={() => handleExport('json')} disabled={exporting} className="gap-2">
+              <Button variant="outline" onClick={() => handleExport('json')} className="gap-2">
                 JSON
               </Button>
             </div>
           </div>
         </div>
 
-        {/* Filter Bar */}
         <Card className="mb-8 shadow-lg">
           <CardContent className="p-6">
             <div className="flex flex-wrap items-center gap-4">
@@ -137,7 +224,6 @@ export default function ValidationPage() {
           </CardContent>
         </Card>
 
-        {/* Issues Table */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -145,12 +231,11 @@ export default function ValidationPage() {
           <IssueTable 
             issues={filteredIssues}
             summary={summary}
-            loading={loading}
-            onFixIssue={() => {}} // connect to store
+            loading={false}
+            onFixIssue={handleFixIssue}
           />
         </motion.div>
       </div>
     </div>
   );
 }
-

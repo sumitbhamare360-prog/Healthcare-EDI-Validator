@@ -1,35 +1,42 @@
 import { create } from 'zustand';
-import type { ParseResult, ValidationResult } from '@/types/edi';
+import { ParseResult, ValidationResult } from '../types/edi';
 
 interface AppState {
-  currentFileId: string | null;
+  fileId: string | null;
+  fileName: string | null;
   parseResult: ParseResult | null;
   validationResult: ValidationResult | null;
-  recentFiles: Array<{id: string; name: string; date: string; status: 'valid' | 'invalid' | 'warning'}>;  
-  setCurrentFileId: (id: string | null) => void;
-  setParseResult: (result: ParseResult | null) => void;
-  setValidationResult: (result: ValidationResult | null) => void;
-  parseAndValidateByFileId: (fileId: string) => Promise<{parseResult: ParseResult, validation: ValidationResult}>;
-  addRecentFile: (file: {id: string; name: string; date: string; status: 'valid' | 'invalid' | 'warning'}) => void;
-  clearRecentFiles: () => void;
+  isUploading: boolean;
+  isParsing: boolean;
+  isValidating: boolean;
+  error: string | null;
+  setFileId: (id: string, name: string) => void;
+  setParseResult: (r: ParseResult) => void;
+  setValidationResult: (r: ValidationResult) => void;
+  setLoading: (key: 'uploading'|'parsing'|'validating', val: boolean) => void;
+  setError: (e: string | null) => void;
+  reset: () => void;
 }
 
-export const useAppStore = create<AppState>((set, get) => ({
-  currentFileId: null,
-  parseResult: null,
+export const useAppStore = create<AppState>((set) => ({
+  fileId: null, 
+  fileName: null,
+  parseResult: null, 
   validationResult: null,
-  recentFiles: [],
-  setCurrentFileId: (id) => set({ currentFileId: id }),
-  setParseResult: (result) => set({ parseResult: result }),
-  setValidationResult: (result) => set({ validationResult: result }),
-  parseAndValidateByFileId: (fileId: string) => {
-    // Placeholder - integrate with actual API
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        resolve({ parseResult: get().parseResult || null, validation: get().validationResult || null });
-      }, 1000);
-    });
-  },
-  addRecentFile: (file) => set((state) => ({ recentFiles: [file, ...state.recentFiles.slice(0, 9)] })),
-  clearRecentFiles: () => set({ recentFiles: [] }),
+  isUploading: false, 
+  isParsing: false, 
+  isValidating: false,
+  error: null,
+  setFileId: (id, name) => set({ fileId: id, fileName: name }),
+  setParseResult: (r) => set({ parseResult: r }),
+  setValidationResult: (r) => set({ validationResult: r }),
+  setLoading: (key, val) => set({ [`is${key.charAt(0).toUpperCase()+key.slice(1)}`]: val }),
+  setError: (e) => set({ error: e }),
+  reset: () => set({ 
+    fileId: null, 
+    fileName: null, 
+    parseResult: null,
+    validationResult: null, 
+    error: null 
+  }),
 }));

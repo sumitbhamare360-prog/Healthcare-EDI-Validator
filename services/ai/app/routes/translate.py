@@ -74,10 +74,10 @@ async def translate(payload: TranslateRequest) -> TranslateResponse:
     if is_ollama_available():
         try:
             result = await generate_json_response_ollama(prompt, model=str(teacher_model), context={"transaction_type": transaction_type})
-        except httpx.RequestError:
+        except Exception:
             return JSONResponse(
                 status_code=503,
-                content={"error": "Translation service unavailable. Ollama is not running.", "fallback": None},
+                content={"error": "Translation service unavailable.", "fallback": None},
             )
     else:
         result = generate_json_response(prompt, context={"transaction_type": transaction_type})

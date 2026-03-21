@@ -2,8 +2,7 @@
 
 import { Download, FileText, AlertTriangle, ShieldCheck } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { useAppStore } from '@/store/useAppStore';
-import { apiFetch } from '@/lib/api';
+import { useState } from 'react';
 
 const samples = [
   {
@@ -33,27 +32,27 @@ const samples = [
 ];
 
 interface Props {
-  onSelect: (file: File) => void;
+  onSelect: (file: File) => Promise<void>;
 }
 
 export default function SampleFiles({ onSelect }: Props) {
-  const addRecentFile = useAppStore((state) => state.addRecentFile);
+  const [loadingFile, setLoadingFile] = useState<string | null>(null);
 
   const handleSampleClick = async (path: string, name: string) => {
+    if (loadingFile) return;
     try {
+      setLoadingFile(name);
       const origin = typeof window !== "undefined" ? window.location.origin : "";
       const url = path.startsWith("http") ? path : `${origin}${path}`;
-      const buffer = await apiFetch<ArrayBuffer>(url, { responseType: "arrayBuffer" });
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Failed to fetch sample");
+      const buffer = await res.arrayBuffer();
       const file = new File([buffer], name, { type: 'text/plain' });
-      onSelect(file);
-      addRecentFile({
-        id: name,
-        name,
-        date: new Date().toISOString(),
-        status: 'warning'
-      });
+      await onSelect(file);
     } catch (error) {
       console.error('Failed to load sample:', error);
+    } finally {
+      setLoadingFile(null);
     }
   };
 
@@ -68,9 +67,14 @@ export default function SampleFiles({ onSelect }: Props) {
           <motion.div
             key={sample.name}
             whileHover={{ scale: 1.02, y: -2 }}
-            className="group rounded-2xl border border-border/50 p-6 hover:border-primary/50 hover:shadow-xl hover:bg-surface/50 transition-all duration-300 cursor-pointer bg-surface/20 backdrop-blur-sm"
+            className="group rounded-2xl border border-border/50 p-6 hover:border-primary/50 hover:shadow-xl hover:bg-surface/50 transition-all duration-300 cursor-pointer bg-surface/20 backdrop-blur-sm relative overflow-hidden"
             onClick={() => handleSampleClick(sample.path, sample.name)}
           >
+            {loadingFile === sample.name && (
+              <div className="absolute inset-0 bg-surface/50 backdrop-blur-sm flex items-center justify-center z-10 transition-opacity">
+                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+              </div>
+            )}
             <div className="flex items-start gap-4">
               <div className="flex-shrink-0 pt-1">
                 {sample.status === 'success' && <ShieldCheck className="h-8 w-8 text-success" />}
@@ -91,4 +95,3 @@ export default function SampleFiles({ onSelect }: Props) {
     </div>
   );
 }
-

@@ -1,11 +1,12 @@
+import { Request } from "express";
 import { env } from "../config/env";
 
-export async function validateEdi(transaction_type: string, segments: unknown[], requestId?: string) {
+export async function validateEdi(transaction_type: string, segments: unknown[], req: Request) {
   const response = await fetch(`${env.validatorUrl}/validate`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...(requestId ? { "x-request-id": requestId } : {}),
+      "x-request-id": req.headers["x-request-id"] as string,
     },
     body: JSON.stringify({ transaction_type, segments }),
   });

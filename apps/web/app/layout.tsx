@@ -4,6 +4,7 @@ import { ThemeProvider } from "next-themes";
 import AppShell from "@/components/layout/AppShell";
 import { createServerComponentClient } from "@/lib/supabase/server";
 import FloatingChat from "@/components/chat/FloatingChat";
+import StorageBanner from "@/components/layout/StorageBanner";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -20,6 +21,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" className="scroll-smooth" suppressHydrationWarning>
       <body className={`${inter.className} antialiased`}>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
+          <StorageBanner />
           <AppShell user={user}>
             {children}
             <FloatingChat />

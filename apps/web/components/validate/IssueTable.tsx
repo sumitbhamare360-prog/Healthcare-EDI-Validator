@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { 
-  AlertCircle, AlertTriangle, Zap, MessageCircle, Play, ChevronDown 
+  AlertCircle, AlertTriangle, Zap, MessageCircle, Play
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ValidationIssue } from '@/types/edi';
@@ -10,8 +10,6 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardContent } from '@/components/ui/Card';
 import AISlideOver from './AISlideOver';
-import { cn } from '@/lib/utils';
-import { useAppStore } from '@/store/useAppStore';
 
 interface Summary {
   total: number;
@@ -30,8 +28,9 @@ interface Props {
 export default function IssueTable({ issues, summary, loading, onFixIssue }: Props) {
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
   const [selectedIssue, setSelectedIssue] = useState<ValidationIssue | null>(null);
+  const [loadingIssueId, setLoadingIssueId] = useState<string | null>(null);
   const [showAI, setShowAI] = useState(false);
-  const setValidationResult = useAppStore((state) => state.setValidationResult);
+  const [aiResult, setAiResult] = useState<{ explanation: string; suggested_fix: string } | null>(null);
 
   const severityIcon = {
     error: AlertCircle,
@@ -49,14 +48,37 @@ export default function IssueTable({ issues, summary, loading, onFixIssue }: Pro
     setExpandedRow(expandedRow === issueId ? null : issueId);
   };
 
-  const handleAIOpen = (issue: ValidationIssue) => {
-    setSelectedIssue(issue);
-    setShowAI(true);
+  const handleAIOpen = async (issue: ValidationIssue, issueKey: string) => {
+    try {
+      setLoadingIssueId(issueKey);
+      setAiResult(null);
+      
+      const { explainError } = await import('@/lib/api');
+      const res = await explainError({
+        transaction_type: issue.transaction_type || '837',
+        segment: issue.segment || '',
+        error: issue.error || issue.message || '',
+        value: issue.value || ''
+      });
+      
+      setAiResult(res);
+      setSelectedIssue(issue);
+      setShowAI(true);
+    } catch (e) {
+      console.error(e);
+      // Even if it fails, open it with a fallback
+      setSelectedIssue(issue);
+      setAiResult({ explanation: "AI assistant is temporarily unavailable.", suggested_fix: issue.suggestion || '' });
+      setShowAI(true);
+    } finally {
+      setLoadingIssueId(null);
+    }
   };
 
   const handleFixApply = (fix: string) => {
     if (selectedIssue) {
       onFixIssue(selectedIssue, fix);
+      setShowAI(false); // Closes the panel
     }
   };
 
@@ -84,6 +106,7 @@ export default function IssueTable({ issues, summary, loading, onFixIssue }: Pro
           const issueKey = `${issue.segment}-${issue.element}-${index}`;
           const Icon = severityIcon[issue.severity as keyof typeof severityIcon] || AlertCircle;
           const isExpanded = expandedRow === issueKey;
+          const isLoadingAI = loadingIssueId === issueKey;
 
           return (
             <motion.div
@@ -98,7 +121,6 @@ export default function IssueTable({ issues, summary, loading, onFixIssue }: Pro
                 className="relative rounded-2xl glass p-6 hover:shadow-2xl border border-border/50 hover:border-primary/50 transition-all duration-300 cursor-pointer overflow-hidden"
                 onClick={() => handleRowExpand(issueKey)}
               >
-                {/* Header */}
                 <div className="flex items-start gap-4 mb-4">
                   <div className={`flex-shrink-0 p-2 rounded-xl bg-${issue.severity}/10 border border-${issue.severity}/30 shadow-lg`}>
                     <Icon className={`h-6 w-6 text-${issue.severity}`} />
@@ -119,23 +141,12 @@ export default function IssueTable({ issues, summary, loading, onFixIssue }: Pro
                           className="h-8 w-8 p-0"
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleAIOpen(issue);
+                            handleAIOpen(issue, issueKey);
                           }}
                           title="AI Explain"
+                          disabled={isLoadingAI}
                         >
-                          <Zap className="h-4 w-4" />
-                        </Button>
-                        <Button 
-                          size="sm" 
-                          variant="ghost"
-                          className="h-8 w-8 p-0"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            // Apply quick fix
-                          }}
-                          title="Auto Fix"
-                        >
-                          <Play className="h-4 w-4" />
+                          {isLoadingAI ? <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary" /> : <Zap className="h-4 w-4" />}
                         </Button>
                       </div>
                     </div>
@@ -147,7 +158,6 @@ export default function IssueTable({ issues, summary, loading, onFixIssue }: Pro
                   </div>
                 </div>
 
-                {/* Expandable Details */}
                 <AnimatePresence>
                   {isExpanded && (
                     <motion.div
@@ -173,19 +183,6 @@ export default function IssueTable({ issues, summary, loading, onFixIssue }: Pro
                             <div className="bg-codebg p-3 rounded-xl font-mono text-xs">
                               Expected: <span className="font-bold text-success">{issue.expected_value || 'Valid NPI/Date/ID'}</span>
                             </div>
-                            {issue.suggestion && (
-                              <Button 
-                                size="sm"
-                                className="w-full justify-center"
-                                onClick={() => {
-                                  if (issue.suggestion) {
-                                    onFixIssue(issue, issue.suggestion);
-                                  }
-                                }}
-                              >
-                                Apply AI Fix: "{issue.suggestion}"
-                              </Button>
-                            )}
                           </div>
                         </div>
                       </div>
@@ -198,9 +195,9 @@ export default function IssueTable({ issues, summary, loading, onFixIssue }: Pro
         })}
       </div>
 
-      {/* AI Slideover */}
       <AISlideOver 
-        issue={selectedIssue || null}
+        issue={selectedIssue}
+        aiResult={aiResult}
         open={showAI}
         onClose={() => setShowAI(false)}
         onFixApply={handleFixApply}
@@ -208,4 +205,3 @@ export default function IssueTable({ issues, summary, loading, onFixIssue }: Pro
     </>
   );
 }
-

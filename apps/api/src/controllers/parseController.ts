@@ -1,14 +1,11 @@
 import { Request, Response } from "express";
-import { getFile, saveParsedResult } from "../services/fileStore";
-import { parseEdi } from "../services/parserService";
+import { getFile, saveParsedResult } from "../services/fileStore.js";
+import { parseEdi } from "../services/parserService.js";
 
 export async function parseController(req: Request, res: Response) {
   try {
     const rawEdi = String(req.body?.raw_edi || "").trim();
     const fileId = String(req.body?.fileId || "").trim();
-    const requestId = Array.isArray(req.headers["x-request-id"])
-      ? req.headers["x-request-id"][0]
-      : req.headers["x-request-id"];
 
     let content = rawEdi;
     if (!content && fileId) {
@@ -23,7 +20,7 @@ export async function parseController(req: Request, res: Response) {
       return res.status(400).json({ error: "raw_edi or fileId is required" });
     }
 
-    const parsed = await parseEdi(content, typeof requestId === "string" ? requestId : undefined);
+    const parsed = await parseEdi(content, req);
     if (fileId) {
       await saveParsedResult(fileId, parsed, req.user?.id);
     }

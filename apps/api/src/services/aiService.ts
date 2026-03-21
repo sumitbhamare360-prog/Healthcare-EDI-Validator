@@ -1,14 +1,15 @@
+import { Request } from "express";
 import { env } from "../config/env";
 
 export async function askAssistant(
   payload: { transaction_type: string; segment: string; error: string; value?: string; question?: string },
-  requestId?: string,
+  req: Request,
 ) {
   const response = await fetch(`${env.aiUrl}/chat`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...(requestId ? { "x-request-id": requestId } : {}),
+      "x-request-id": req.headers["x-request-id"] as string,
     },
     body: JSON.stringify(payload),
   });
@@ -20,9 +21,12 @@ export async function askAssistant(
   return response.json();
 }
 
-export async function getAiProvider(requestId?: string): Promise<{ provider: "ollama" | "gemini"; model: string }> {
+export async function getAiProvider(req: Request): Promise<{ provider: "ollama" | "gemini"; model: string }> {
   const response = await fetch(`${env.aiUrl}/provider`, {
-    headers: requestId ? { "x-request-id": requestId } : undefined,
+    headers: { 
+      "Content-Type": "application/json", 
+      "x-request-id": req.headers["x-request-id"] as string 
+    },
   });
   if (!response.ok) {
     throw new Error("AI provider unavailable");

@@ -21,7 +21,7 @@ app.add_middleware(
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
     rid = request.headers.get("x-request-id", "no-id")
-    logger.info(f"request_id={rid} path={request.url.path}")
+    logger.info(f"request_id={rid} method={request.method} path={request.url.path}")
     response = await call_next(request)
     response.headers["x-request-id"] = rid
     return response

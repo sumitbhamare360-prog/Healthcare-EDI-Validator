@@ -5,9 +5,6 @@ import { translateEdi } from "../services/translateService";
 export async function translateController(req: Request, res: Response) {
   try {
     const { transaction_type, parsed, issues } = req.body || {};
-    const requestId = Array.isArray(req.headers["x-request-id"])
-      ? req.headers["x-request-id"][0]
-      : req.headers["x-request-id"];
     if (!parsed) {
       return res.status(400).json({ error: "parsed is required" });
     }
@@ -18,7 +15,7 @@ export async function translateController(req: Request, res: Response) {
         parsed,
         issues: Array.isArray(issues) ? issues : undefined,
       },
-      typeof requestId === "string" ? requestId : undefined,
+      req
     );
 
     return res.json(result);

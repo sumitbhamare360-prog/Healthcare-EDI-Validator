@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { supabase } from "../config/supabase";
+import { supabase } from "../config/supabase.js";
 
 type StoredFile = {
   fileName: string;
@@ -126,4 +126,40 @@ export function getStoredParsedResult(fileId: string) {
 
 export function getStoredValidationResult(fileId: string) {
   return validationMap.get(fileId) || null;
+}
+
+export async function listUploads(userId?: string) {
+  if (supabase) {
+    let query = supabase
+      .from("edi_uploads")
+      .select("file_id, file_name, uploaded_at, edi_validation_results(is_valid), edi_parsed_results(parsed_json)")
+      .order("uploaded_at", { ascending: false });
+    if (userId) {
+      query = query.eq("user_id", userId);
+    }
+    const { data } = await query;
+    return (data || []).map((row: any) => ({
+      fileId: row.file_id,
+      fileName: row.file_name,
+      uploadedAt: row.uploaded_at,
+      isValid: row.edi_validation_results?.[0]?.is_valid ?? null,
+      transactionType: row.edi_parsed_results?.[0]?.parsed_json?.transaction_type ?? "Unknown"
+    }));
+  }
+
+  const results = [];
+  for (const [fileId, file] of fileMap.entries()) {
+    if (!userId || file.userId === userId) {
+      const v = validationMap.get(fileId);
+      const p = parsedMap.get(fileId);
+      results.push({
+        fileId,
+        fileName: file.fileName,
+        uploadedAt: file.uploadedAt,
+        isValid: v ? (v.validationJson as any)?.is_valid ?? null : null,
+        transactionType: p ? (p.parsedJson as any)?.transaction_type ?? "Unknown" : "Unknown"
+      });
+    }
+  }
+  return results.sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
 }

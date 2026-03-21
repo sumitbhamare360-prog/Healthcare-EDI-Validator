@@ -12,7 +12,7 @@ interface NavbarProps {
 }
 
 export default function Navbar({ title, user }: NavbarProps) {
-  const currentFileId = useAppStore((state) => state.currentFileId);
+  const currentFileId = useAppStore((state) => state.fileId);
   const userEmail: string | null = user?.email ?? null;
 
   return (

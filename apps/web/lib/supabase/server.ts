@@ -8,7 +8,8 @@ export function createServerComponentClient() {
   return {
     auth: {
       getUser: async () => {
-        const token = cookies().get("sb-access-token")?.value;
+        const cookieStore = await cookies();
+        const token = cookieStore.get("sb-access-token")?.value;
         if (!token || !url || !anonKey) {
           return { data: { user: null }, error: { message: "No session" } };
         }

@@ -4,10 +4,7 @@ import { getAiProvider } from "../services/aiService";
 
 export async function providerController(req: Request, res: Response) {
   try {
-    const requestId = Array.isArray(req.headers["x-request-id"])
-      ? req.headers["x-request-id"][0]
-      : req.headers["x-request-id"];
-    const provider = await getAiProvider(typeof requestId === "string" ? requestId : undefined);
+    const provider = await getAiProvider(req);
     return res.json(provider);
   } catch {
     return res.status(502).json({ provider: "gemini", model: "unknown" });

@@ -7,7 +7,7 @@ import { motion } from 'framer-motion';
 import { useAppStore } from '@/store/useAppStore';
 
 export default function UploadPage() {
-  const currentFileId = useAppStore((state) => state.currentFileId);
+    const fileId = useAppStore((state) => state.fileId);
 
   return (
     <main className="container mx-auto min-h-screen">
@@ -27,7 +27,7 @@ export default function UploadPage() {
 
         <DropZone />
 
-        {currentFileId && (
+        {fileId && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -35,9 +35,9 @@ export default function UploadPage() {
           >
             <p className="text-lg text-success font-semibold flex items-center justify-center gap-2 mb-4">
               <CheckCircle className="h-6 w-6" />
-              Successfully processed! Viewing <code className="font-mono bg-codebg px-2 py-1 rounded text-sm">{currentFileId.slice(-8)}</code>
+              Successfully processed! Viewing <code className="font-mono bg-codebg px-2 py-1 rounded text-sm">{fileId.slice(-8)}</code>
             </p>
-            <Link href={`/results/${currentFileId}`} className="inline-flex items-center gap-2 bg-primary/90 hover:bg-primary text-surface px-6 py-3 rounded-xl font-semibold text-lg shadow-lg hover:shadow-xl transition-all duration-300">
+            <Link href={`/results/${fileId}`} className="inline-flex items-center gap-2 bg-primary/90 hover:bg-primary text-surface px-6 py-3 rounded-xl font-semibold text-lg shadow-lg hover:shadow-xl transition-all duration-300">
               View Results -&gt;
             </Link>
           </motion.div>

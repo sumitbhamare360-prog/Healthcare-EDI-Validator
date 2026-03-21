@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -H 0.0.0.0",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
@@ -16,7 +16,7 @@
     "clsx": "^2.1.1",
     "framer-motion": "^11.5.4",
     "lucide-react": "^0.542.0",
-    "next": "^14.2.35",
+    "next": "^16.2.1",
     "next-themes": "^0.3.0",
     "react": "18.3.0-canary-178c267a4e-20241218",
     "react-dom": "18.3.0-canary-178c267a4e-20241218",
@@ -33,5 +33,9 @@
     "postcss": "^8.4.47",
     "tailwindcss": "^3.4.13",
     "typescript": "^5.6.3"
+  },
+  "overrides": {
+    "react": "18.3.0-canary-178c267a4e-20241218",
+    "react-dom": "18.3.0-canary-178c267a4e-20241218"
   }
 }

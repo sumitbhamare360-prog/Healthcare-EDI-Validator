@@ -32,7 +32,10 @@ export default function AuthForm({ mode }: { mode: Mode }) {
       : await supabase.auth.signUp({ email, password });
     setLoading(false);
 
+    console.log("AUTH RESULT:", result);
+
     if (result.error) {
+      console.log("AUTH ERROR:", result.error);
       setError("Unable to authenticate. Please check your credentials and try again.");
       return;
     }

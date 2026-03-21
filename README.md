@@ -78,8 +78,8 @@ Built for healthcare operations teams, billing specialists, and EDI developers w
 ### Run with Docker Compose
 
 ```bash
-git clone https://github.com/anuragpatil1729/EDI_Parser_and_Validator.git
-cd EDI_Parser_and_Validator
+git clone https://github.com/sumitbhamare360-prog/Healthcare-EDI-Validator.git
+cd Healthcare-EDI-Validator
 
 # Copy the example env file and fill in your values
 cp .env.example .env
@@ -386,4 +386,4 @@ python scripts/test_parser.py
 
 ## License
 
-MIT License © 2026 Anurag Patil — see [LICENSE](LICENSE) for details.
+MIT License © 2026 Sumit Bhamare — based on original work by Anurag Patil — see [LICENSE](LICENSE) for details.
