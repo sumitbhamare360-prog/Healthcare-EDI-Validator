@@ -19,7 +19,7 @@ export default function StorageBanner() {
           setShow(true);
         }
       })
-      .catch(console.error);
+      .catch(() => { /* silent fallback */ });
     return () => { mounted = false; };
   }, []);
 
